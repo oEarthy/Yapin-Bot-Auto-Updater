@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 
 # You can use hour, minute, second, day, month, year for time and message for the message
 # Example: "[<hour>:<minute>:<second>] [Yapper] <message>"
-LOGGER_FORMAT = "[<hour>:<minute>:<second>] [Yapper] <message>"
+LOGGER_FORMAT = "[<day>-<month>-<year> <hour>:<minute>:<second>] [Yapper] <message>"
 DEBUG_MODE = True
 
 def _yapper_print(*args, **kwargs):
@@ -23,7 +23,7 @@ def _yapper_print(*args, **kwargs):
         sep = " "
     message = sep.join(str(arg) for arg in args)
     message = message[len("[yapper]"):].lstrip()
-    now = time.localtime()
+    now = time.gmtime()
     formatted = LOGGER_FORMAT
     for field, value in (
         ("day", time.strftime("%d", now)),
@@ -37,26 +37,23 @@ def _yapper_print(*args, **kwargs):
         formatted = formatted.replace(f"<{field}>", value)
     return builtins.print(formatted, **kwargs)
 
+
 def log_message(message):
     _yapper_print(f"[yapper] {message}")
+
 
 def _log_command(msg):
     author = getattr(msg, "author", None) or "unknown"
     author_id = getattr(msg, "author_id", None)
     if author_id:
         author = f"{author} ({author_id})"
-    
-    # Could have probarly just the variable msg below but....
-    if not msg.args:
-        _yapper_print(f"[yapper] Recived /{msg.command} by {author}")
-    else:
-        _yapper_print(f"[yapper] Recived /{msg.command} {msg.args} by {author}")
+    _yapper_print(f"[yapper] Command /{msg.command} ran by {author}")
+
 
 def _enable_debug_command_logging():
     if not DEBUG_MODE:
         return
 
-    # we pretend the error isnt there.... :]
     original_init = Bot.__init__ # type: ignore
 
     def init_with_debug_logging(self, *args, **kwargs):
@@ -64,6 +61,7 @@ def _enable_debug_command_logging():
         self.on("command", _log_command)
 
     Bot.__init__ = init_with_debug_logging # type: ignore
+
 
 def _load_sdk():
     url = "https://www.yapin.gg/sdk/yapper.py"
@@ -79,7 +77,7 @@ def _load_sdk():
         source = response.read().decode("utf-8")
 
     globals()["print"] = _yapper_print
-    exec(compile(source, url, "exec"), globals()) # <--- horrible cyber security
+    exec(compile(source, url, "exec"), globals())
     _enable_debug_command_logging()
 
 _load_sdk()
